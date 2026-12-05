@@ -65,6 +65,8 @@ import EmailPerformance from "../components/EmailPerformance";
 import TestUserManager from "../components/TestUserManager";
 import PushNotificationTester from "../components/PushNotificationTester";
 import WeeklyQuestion from "../components/WeeklyQuestion";
+import PlannedMoments from "../components/PlannedMoments";
+import { prefillDate, type MomentItem } from "../lib/plannedMoments";
 import { useFeatureFlag } from "../lib/featureFlags";
 import { colors, radius, spacing } from "../theme/colors";
 
@@ -111,6 +113,12 @@ export default function HomeScreen() {
   const threeThingsEnabled = useFeatureFlag("three_things");
   const [questionRefreshToken, setQuestionRefreshToken] = useState(0);
   const [questionFocusToken, setQuestionFocusToken] = useState(0);
+
+  // Planned moments (Ticket 18): the card only mounts when the database flag is on for this user.
+  const plannedMomentsEnabled = useFeatureFlag("planned_moments");
+  const [momentsFocusToken, setMomentsFocusToken] = useState(0);
+  // The plan being turned into a logged moment ("It happened"); completed once the log is saved.
+  const [completingMomentId, setCompletingMomentId] = useState<string | null>(null);
 
   const [userId, setUserId] = useState<string | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -437,6 +445,16 @@ export default function HomeScreen() {
       setSelectedEmoji("");
       setSelectedNotes("");
       setSelectedLocation(null);
+      if (completingMomentId) {
+        // The moment is logged; mark the plan as done. A failure here must not undo the log.
+        const planId = completingMomentId;
+        setCompletingMomentId(null);
+        supabase.rpc("complete_moment", { p_id: planId }).then(({ error: completeError }) => {
+          if (completeError) reportError(completeError, { flow: "complete_moment" });
+          else track("moment_completed", {});
+          setQuestionRefreshToken((n) => n + 1);
+        });
+      }
     }
   };
 
@@ -484,7 +502,16 @@ export default function HomeScreen() {
     ]);
   };
 
+  // "It happened" on a plan: the ordinary log dialog, with the planned day and the current time.
+  const openLogDialogForMoment = (moment: MomentItem) => {
+    openLogDialog();
+    setCustomDateTime(prefillDate(moment.date, new Date()));
+    setCompletingMomentId(moment.id);
+  };
+
   const openLogDialog = () => {
+    // Any other way of opening the dialog is an ordinary log, not a plan being completed.
+    setCompletingMomentId(null);
     const now = new Date();
     setCustomDateTime(now);
     setSelectedEmoji("");
@@ -514,6 +541,9 @@ export default function HomeScreen() {
     } else if (action === "openQuestion") {
       // Does nothing visible while the flag is off (the card isn't mounted).
       setQuestionFocusToken((n) => n + 1);
+    } else if (action === "openMoments") {
+      // Same: nothing visible while the flag is off.
+      setMomentsFocusToken((n) => n + 1);
     }
 
     navigation.setParams({ action: undefined });
@@ -725,6 +755,14 @@ export default function HomeScreen() {
           />
         )}
 
+        {hasPartner && plannedMomentsEnabled && userId && (
+          <PlannedMoments
+            refreshToken={questionRefreshToken}
+            focusToken={momentsFocusToken}
+            onItHappened={openLogDialogForMoment}
+          />
+        )}
+
         <Pressable style={styles.logNowButton} onPress={openLogDialog}>
           <Plus size={20} color={colors.primaryForeground} />
           <Text style={styles.logNowText}>Log Now</Text>
@@ -809,7 +847,7 @@ export default function HomeScreen() {
       </ScrollView>
 
       {/* Log activity modal */}
-      <Modal visible={dialogOpen} animationType="slide" onRequestClose={() => setDialogOpen(false)}>
+      <Modal visible={dialogOpen} animationType="slide" onRequestClose={() => { setDialogOpen(false); setCompletingMomentId(null); }}>
         <SafeAreaProvider>
         <SafeAreaView style={styles.modalContainer} edges={["top"]}>
         <ScrollView contentContainerStyle={styles.modalContent}>
@@ -841,7 +879,7 @@ export default function HomeScreen() {
           >
             <Text style={styles.primaryButtonText}>Log Activity</Text>
           </Pressable>
-          <Pressable onPress={() => setDialogOpen(false)} style={styles.cancelButton}>
+          <Pressable onPress={() => { setDialogOpen(false); setCompletingMomentId(null); }} style={styles.cancelButton}>
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </Pressable>
         </ScrollView>

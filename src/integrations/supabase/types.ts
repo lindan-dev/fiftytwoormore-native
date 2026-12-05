@@ -482,6 +482,12 @@ export type Database = {
       feature_enabled: { Args: { flag_key: string }; Returns: boolean }
       question_state: { Args: Record<PropertyKey, never>; Returns: Json }
       submit_answers: { Args: { p_round_id: string; p_answers: Json }; Returns: Json }
+      moments_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      plan_moment: { Args: { p_date: string }; Returns: Json }
+      move_moment: { Args: { p_id: string; p_date: string }; Returns: Json }
+      remove_moment: { Args: { p_id: string }; Returns: Json }
+      confirm_moment: { Args: { p_id: string }; Returns: Json }
+      complete_moment: { Args: { p_id: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

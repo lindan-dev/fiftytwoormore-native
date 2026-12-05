@@ -25,7 +25,13 @@ export type EventName =
   // Three things (weekly question). Never carries answer text.
   | 'question_viewed'
   | 'question_answered'
-  | 'question_revealed';
+  | 'question_revealed'
+  // Planned moments. Counts only, never a date or a person.
+  | 'moment_planned'
+  | 'moment_moved'
+  | 'moment_confirmed'
+  | 'moment_completed'
+  | 'moment_removed';
 
 export function useAnalytics() {
   const track = useCallback(async (
