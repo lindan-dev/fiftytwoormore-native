@@ -17,7 +17,6 @@ import { PENDING_INVITE_CODE_KEY, extractInviteCode } from "../lib/storageKeys";
 import AuthScreen from "../screens/AuthScreen";
 import ResetPasswordScreen from "../screens/ResetPasswordScreen";
 import HomeScreen from "../screens/HomeScreen";
-import ProfileScreen from "../screens/ProfileScreen";
 import OnboardingScreen from "../screens/OnboardingScreen";
 import YearInReviewScreen from "../screens/YearInReviewScreen";
 
@@ -49,7 +48,6 @@ function AppNavigator() {
   return (
     <RootStack.Navigator screenOptions={{ headerShown: false }}>
       <RootStack.Screen name="Home" component={HomeScreen} />
-      <RootStack.Screen name="Profile" component={ProfileScreen} />
       <RootStack.Screen name="YearInReview" component={YearInReviewScreen} />
       <RootStack.Screen name="Onboarding" component={OnboardingReplayScreen} />
     </RootStack.Navigator>

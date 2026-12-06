@@ -20,7 +20,8 @@ import { reportError } from "../lib/monitoring";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useNavigation } from "@react-navigation/native";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowLeft, User, Heart, Trash2, UserX, Users } from "lucide-react-native";
+import { ArrowLeft, User, Heart, Trash2, UserX, Users, LogOut } from "lucide-react-native";
+import * as Application from "expo-application";
 import { supabase } from "../integrations/supabase/client";
 import { invokeFunction } from "../lib/supabaseFunctions";
 import { colors, radius, spacing } from "../theme/colors";
@@ -47,8 +48,10 @@ function toDateInputValue(d: Date) {
   return d.toISOString().split("T")[0];
 }
 
-export default function ProfileScreen() {
+// `embedded`: shown as the "Us" tab inside the home screen (no own header, no back button).
+export default function ProfileScreen({ embedded = false, onLeave }: { embedded?: boolean; onLeave?: () => void }) {
   const navigation = useNavigation<any>();
+  const leave = () => (embedded ? onLeave?.() : navigation.goBack());
   const [session, setSession] = useState<Session | null>(null);
   const [partner, setPartner] = useState<Partner | null>(null);
   const [couple, setCouple] = useState<Couple | null>(null);
@@ -135,7 +138,7 @@ export default function ProfileScreen() {
             `${disconnectedPartnerName} has disconnected. Your shared history has been deleted for both of you.`,
           );
           setPartner(null);
-          navigation.goBack();
+          leave();
         }
       })
       .subscribe();
@@ -201,7 +204,7 @@ export default function ProfileScreen() {
 
       Alert.alert("Disconnected", "You have been disconnected and all shared data has been deleted");
       setPartner(null);
-      navigation.goBack();
+      leave();
     } catch (error: any) {
       reportError(error, { flow: "disconnect_partner" });
       Alert.alert("Error", error.message);
@@ -264,14 +267,16 @@ export default function ProfileScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
-      <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.headerButton}>
-          <ArrowLeft size={20} color="#fff" />
-        </Pressable>
-        <Text style={styles.headerTitle}>Profile</Text>
-        <View style={styles.headerButton} />
-      </View>
+    <SafeAreaView style={styles.screen} edges={embedded ? [] : ["top"]}>
+      {!embedded && (
+        <View style={styles.header}>
+          <Pressable onPress={() => navigation.goBack()} style={styles.headerButton}>
+            <ArrowLeft size={20} color="#fff" />
+          </Pressable>
+          <Text style={styles.headerTitle}>Profile</Text>
+          <View style={styles.headerButton} />
+        </View>
+      )}
 
       <ScrollView contentContainerStyle={styles.content}>
         {/* Your profile */}
@@ -440,12 +445,51 @@ export default function ProfileScreen() {
         >
           <Text style={styles.privacyLinkText}>Privacy Policy</Text>
         </Pressable>
+
+        <Pressable
+          onPress={() =>
+            Alert.alert("Log out?", "You can always log back in.", [
+              { text: "Cancel", style: "cancel" },
+              { text: "Log out", style: "destructive", onPress: () => supabase.auth.signOut() },
+            ])
+          }
+          style={styles.logoutRow}
+          accessibilityRole="button"
+        >
+          <LogOut size={16} color={colors.foreground} />
+          <Text style={styles.logoutText}>Log out</Text>
+        </Pressable>
+
+        <View style={styles.footerBox}>
+          <Text style={styles.footerText}>© {new Date().getFullYear()} Lindan AB. All rights reserved.</Text>
+          <Pressable onPress={() => Linking.openURL("mailto:fiftytwoormore@lindaninc.com")}>
+            <Text style={[styles.footerText, styles.footerLink]}>Contact: fiftytwoormore@lindaninc.com</Text>
+          </Pressable>
+          <Text style={styles.footerText}>
+            Version {Application.nativeApplicationVersion} ({Application.nativeBuildVersion})
+          </Text>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  logoutRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    paddingVertical: 14,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  logoutText: { fontSize: 15, fontWeight: "600", color: colors.foreground },
+  footerBox: { alignItems: "center", gap: 2, paddingVertical: spacing.md },
+  footerText: { fontSize: 12, color: colors.mutedForeground },
+  footerLink: { textDecorationLine: "underline" },
   screen: {
     flex: 1,
     backgroundColor: colors.background,

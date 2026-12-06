@@ -1,29 +1,19 @@
-// Ported from src/components/CalendarView.tsx. Same date-fns logic for
-// month grid, special-event detection (birthdays/anniversary), and
-// activity grouping as the web version. Differences forced by the platform:
-//  - CSS grid-cols-7 -> flexbox with 7 equal-width cells
-//  - shadcn Dialog -> RN Modal
-//  - HTML date/time inputs -> @react-native-community/datetimepicker
+// Calendar for the Together tab (v1.1). Same month grid, birthdays/anniversary rings and
+// activity grouping as before. What changed:
+//  - tapping a day opens a small panel at the bottom (not a full-screen modal)
+//  - the panel carries Edit / Delete for my own logged moments (the edit form itself is the
+//    same bottom sheet as logging, owned by the home screen)
+//  - planned moments (flag `planned_moments`) show here as ❓ (waiting) and ❗ (agreed) on
+//    future days only; today and future days offer "Plan this day"; the partner can only
+//    confirm; a plan can only be removed, never logged ahead of time
 import { useEffect, useMemo, useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  Modal,
-  TextInput,
-  ScrollView,
-  StyleSheet,
-  Alert,
-} from "react-native";
-import { SafeAreaView, SafeAreaProvider } from "react-native-safe-area-context";
-import { ChevronLeft, ChevronRight, Pencil, Trash2, MapPin } from "lucide-react-native";
-import EmojiSelector from "./EmojiSelector";
-import DateTimeField from "./DateTimeField";
-import LocationPicker, { LocationValue } from "./LocationPicker";
+import { View, Text, Pressable, Modal, StyleSheet, Alert } from "react-native";
+import { ChevronLeft, ChevronRight, MapPin } from "lucide-react-native";
 import OnThisDay from "./OnThisDay";
 import { countryFlag } from "../lib/countryFlag";
 import { supabase } from "../integrations/supabase/client";
 import { colors, radius, spacing } from "../theme/colors";
+import type { MomentsApi, DayMoment } from "../hooks/useMoments";
 import {
   startOfMonth,
   endOfMonth,
@@ -37,7 +27,7 @@ import {
   endOfWeek,
 } from "date-fns";
 
-interface Activity {
+export interface CalendarActivity {
   id: string;
   activity_date: string;
   user_id: string;
@@ -48,6 +38,7 @@ interface Activity {
   location_lat?: number | null;
   location_lng?: number | null;
 }
+type Activity = CalendarActivity;
 
 interface Profile {
   user_id: string;
@@ -59,13 +50,11 @@ interface CalendarViewProps {
   activities: Activity[];
   currentUserId?: string;
   onDelete: (id: string) => void;
-  onUpdate: (
-    id: string,
-    activityDate: Date,
-    emoji: string,
-    notes?: string,
-    location?: LocationValue | null,
-  ) => void;
+  onEdit: (activity: Activity) => void;
+  /** Opens the log sheet (today only). */
+  onLogToday: () => void;
+  /** Planned moments; absent or disabled while the flag is off. */
+  moments?: MomentsApi;
 }
 
 const COLUMNS = 7;
@@ -79,18 +68,11 @@ function chunkDays<T>(items: T[], size: number): T[][] {
   return rows;
 }
 
-export default function CalendarView({ activities, currentUserId, onDelete, onUpdate }: CalendarViewProps) {
+export default function CalendarView({ activities, currentUserId, onDelete, onEdit, onLogToday, moments }: CalendarViewProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
-  const [selectedActivities, setSelectedActivities] = useState<Activity[]>([]);
-  const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
-  const [editDateTime, setEditDateTime] = useState(new Date());
-  const [editEmoji, setEditEmoji] = useState("");
-  const [editNotes, setEditNotes] = useState("");
-  const [editLocation, setEditLocation] = useState<LocationValue | null>(null);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [anniversary, setAnniversary] = useState<string | null>(null);
-
   useEffect(() => {
     const fetchProfiles = async () => {
       const userIds = [...new Set(activities.map((a) => a.user_id))];
@@ -184,63 +166,186 @@ export default function CalendarView({ activities, currentUserId, onDelete, onUp
     return highlights;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [calendarDays, currentMonth, profiles, anniversary]);
+  const dayKey = (d: Date) => format(d, "yyyy-MM-dd");
+  const todayKey = moments?.today ?? dayKey(new Date());
+  const plansFor = (d: Date): DayMoment[] => (moments?.enabled ? moments.byDay[dayKey(d)] ?? [] : []);
 
   const handleDayPress = (day: Date) => {
     if (!isSameMonth(day, currentMonth)) return;
-    const dayActivities = getDayActivities(day);
+    const key = dayKey(day);
     const special = getSpecialEvent(day);
-    if (dayActivities.length > 0 || special.isBirthday || special.isAnniversary) {
-      setSelectedDay(day);
-      setSelectedActivities(dayActivities);
-    }
-  };
-
-  const handleEditClick = (activity: Activity) => {
-    setEditingActivity(activity);
-    setEditDateTime(new Date(activity.activity_date));
-    setEditEmoji(activity.emoji || "");
-    setEditNotes(activity.notes || "");
-    setEditLocation(
-      activity.location_label
-        ? {
-            label: activity.location_label,
-            country: activity.location_country ?? null,
-            lat: activity.location_lat ?? null,
-            lng: activity.location_lng ?? null,
-          }
-        : null,
-    );
-  };
-
-  const handleSaveEdit = () => {
-    if (!editingActivity || !editEmoji) return;
-    onUpdate(editingActivity.id, editDateTime, editEmoji, editNotes, editLocation);
-    setEditingActivity(null);
-    setEditEmoji("");
-    setEditNotes("");
-    setEditLocation(null);
+    const hasContent = getDayActivities(day).length > 0 || special.isBirthday || special.isAnniversary;
+    const canPlan = !!moments?.enabled && key >= todayKey;
+    if (hasContent || canPlan) setSelectedDay(day);
   };
 
   const handleDelete = (id: string) => {
-    Alert.alert(
-      "Delete this activity?",
-      "This can't be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            onDelete(id);
-            setSelectedActivities((prev) => prev.filter((a) => a.id !== id));
-            if (selectedActivities.length <= 1) setSelectedDay(null);
-          },
+    Alert.alert("Delete this activity?", "This can't be undone.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          onDelete(id);
+          setSelectedDay(null);
         },
-      ],
-    );
+      },
+    ]);
   };
 
   const weekdayLabels = ["M", "T", "W", "T", "F", "S", "S"];
+
+  // ---- the panel for the selected day ----
+  const renderPanel = () => {
+    if (!selectedDay) return null;
+    const key = dayKey(selectedDay);
+    const dayActs = getDayActivities(selectedDay);
+    const special = getSpecialEvent(selectedDay);
+    const plans = plansFor(selectedDay);
+    const isTodayKey = key === todayKey;
+    const partnerName = moments?.partnerName ?? "Your partner";
+    const planOpen = !!moments?.enabled && key >= todayKey;
+    const tooFar = planOpen && !!moments?.lastDay && key > moments.lastDay;
+
+    return (
+      <>
+        <Text style={styles.panelTitle}>{format(selectedDay, "EEEE d MMMM")}</Text>
+
+        {(special.isBirthday || special.isAnniversary) && (
+          <View style={styles.specialBanner}>
+            <Text style={styles.specialBannerText}>{special.message}</Text>
+          </View>
+        )}
+
+        {dayActs.map((activity) => {
+          const isCurrentUser = currentUserId === activity.user_id;
+          const loggedBy = profiles[activity.user_id]?.name || "Unknown";
+          return (
+            <View key={activity.id} style={styles.activityCard}>
+              <View style={styles.activityTop}>
+                {activity.emoji ? <Text style={styles.activityEmoji}>{activity.emoji}</Text> : null}
+                <View style={styles.activityInfo}>
+                  <Text style={styles.activityMeta}>
+                    {new Date(activity.activity_date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {" · by "}
+                    {isCurrentUser ? "you" : loggedBy}
+                  </Text>
+                  {activity.notes ? <Text style={styles.activityNotes}>{activity.notes}</Text> : null}
+                  {activity.location_label ? (
+                    <View style={styles.locationRow}>
+                      <MapPin size={12} color={colors.mutedForeground} />
+                      <Text style={styles.activityMeta}>
+                        {countryFlag(activity.location_country)} {activity.location_label}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+              {isCurrentUser && (
+                <View style={styles.buttonRow}>
+                  <Pressable
+                    style={[styles.btnDark, styles.btnFlex]}
+                    onPress={() => {
+                      setSelectedDay(null);
+                      // iOS drops a modal that opens while another is still closing, so wait for the panel.
+                      setTimeout(() => onEdit(activity), 400);
+                    }}
+                  >
+                    <Text style={styles.btnDarkText}>Edit</Text>
+                  </Pressable>
+                  <Pressable style={[styles.btnGhost, styles.btnFlex]} onPress={() => handleDelete(activity.id)}>
+                    <Text style={styles.btnGhostDestructiveText}>Delete</Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          );
+        })}
+
+        {dayActs.length === 0 &&
+          plans.map((m) => (
+            <View key={m.id} style={styles.planBox}>
+              <Text style={styles.planEmoji}>{m.confirmed ? "❗" : "❓"}</Text>
+              <Text style={styles.planText}>
+                {m.mine
+                  ? m.confirmed
+                    ? `You planned this. ${partnerName} said sounds good.`
+                    : `You planned this. Waiting for ${partnerName}.`
+                  : m.confirmed
+                    ? `${partnerName} suggested this day. You said sounds good.`
+                    : `${partnerName} suggested this day.`}
+              </Text>
+            </View>
+          ))}
+
+        {/* Actions */}
+        {dayActs.length === 0 && plans.some((m) => !m.mine && !m.confirmed) && (
+          <Pressable
+            style={styles.btnDark}
+            disabled={moments?.busy}
+            onPress={async () => {
+              const m = plans.find((p) => !p.mine && !p.confirmed);
+              if (m) await moments?.confirm(m);
+            }}
+          >
+            <Text style={styles.btnDarkText}>Sounds good</Text>
+          </Pressable>
+        )}
+
+        {dayActs.length === 0 && planOpen && plans.length === 0 && !tooFar && (
+          <Pressable
+            style={styles.btnDark}
+            disabled={moments?.busy}
+            onPress={async () => {
+              await moments?.plan(key);
+            }}
+          >
+            <Text style={styles.btnDarkText}>Plan this day</Text>
+          </Pressable>
+        )}
+
+        {dayActs.length === 0 && tooFar && <Text style={styles.hint}>Too far ahead to plan yet.</Text>}
+
+        {isTodayKey && !!moments?.enabled && (
+          <Pressable
+            style={styles.btnGhost}
+            onPress={() => {
+              setSelectedDay(null);
+              setTimeout(() => onLogToday(), 400);
+            }}
+          >
+            <Text style={styles.btnGhostText}>Log</Text>
+          </Pressable>
+        )}
+
+        {dayActs.length === 0 &&
+          plans
+            .filter((m) => m.mine)
+            .map((m) => (
+              <Pressable
+                key={m.id}
+                style={styles.btnGhost}
+                disabled={moments?.busy}
+                onPress={() => {
+                  Alert.alert("Remove this plan?", "Your partner isn't notified.", [
+                    { text: "Keep it", style: "cancel" },
+                    {
+                      text: "Remove plan",
+                      style: "destructive",
+                      onPress: async () => {
+                        await moments?.remove(m);
+                        setSelectedDay(null);
+                      },
+                    },
+                  ]);
+                }}
+              >
+                <Text style={styles.btnGhostDestructiveText}>Remove plan</Text>
+              </Pressable>
+            ))}
+      </>
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -309,16 +414,21 @@ export default function CalendarView({ activities, currentUserId, onDelete, onUp
               const lastEmoji = hasActivities ? dayActivities[dayActivities.length - 1].emoji : null;
               const specialEvent = getSpecialEvent(day);
               const isClickable = hasActivities || specialEvent.isBirthday || specialEvent.isAnniversary;
+              const dayPlans = plansFor(day);
+              const planEmoji = !hasActivities && dayPlans.length > 0 ? (dayPlans.some((m) => m.confirmed) ? "❗" : "❓") : null;
+              const canPlanDay = !!moments?.enabled && dayKey(day) >= todayKey;
+              const isSelected = !!selectedDay && dayKey(selectedDay) === dayKey(day);
 
               return (
                 <Pressable
                   key={index}
                   onPress={() => handleDayPress(day)}
-                  disabled={!isCurrentMonth || !isClickable}
+                  disabled={!isCurrentMonth || !(isClickable || canPlanDay)}
                   style={[
                     styles.dayCell,
                     !isCurrentMonth && styles.dayCellFaded,
                     isCurrentDay && styles.dayCellToday,
+                    isSelected && styles.dayCellSelected,
                   ]}
                 >
                   {specialEvent.isAnniversary && <View style={styles.anniversaryRing} />}
@@ -326,7 +436,11 @@ export default function CalendarView({ activities, currentUserId, onDelete, onUp
                     <View style={[styles.birthdayRing, specialEvent.isAnniversary && styles.birthdayRingInset]} />
                   )}
 
-                  {lastEmoji ? (
+                  {!lastEmoji && planEmoji ? (
+                    <View style={styles.dayEmojiWrap}>
+                      <Text style={styles.dayEmoji}>{planEmoji}</Text>
+                    </View>
+                  ) : lastEmoji ? (
                     <View style={styles.dayEmojiWrap}>
                       <Text style={styles.dayEmoji}>{lastEmoji}</Text>
                       {activityCount > 1 && (
@@ -351,108 +465,15 @@ export default function CalendarView({ activities, currentUserId, onDelete, onUp
 
       <OnThisDay activities={activities} userId={currentUserId} />
 
-      {/* Day details modal */}
-      <Modal
-        visible={selectedDay !== null && !editingActivity}
-        animationType="slide"
-        onRequestClose={() => setSelectedDay(null)}
-      >
-        <ScrollView style={styles.modalContainer} contentContainerStyle={styles.modalContent}>
-          <Text style={styles.modalTitle}>{selectedDay && format(selectedDay, "MMMM d, yyyy")}</Text>
-
-          {selectedDay &&
-            (getSpecialEvent(selectedDay).isBirthday || getSpecialEvent(selectedDay).isAnniversary) && (
-              <View style={styles.specialBanner}>
-                <Text style={styles.specialBannerText}>{getSpecialEvent(selectedDay).message}</Text>
-              </View>
-            )}
-
-          {selectedActivities.map((activity) => {
-            const isCurrentUser = currentUserId === activity.user_id;
-            const profile = profiles[activity.user_id];
-            const loggedBy = profile?.name || "Unknown";
-            return (
-              <View key={activity.id} style={styles.activityCard}>
-                {activity.emoji && <Text style={styles.activityEmoji}>{activity.emoji}</Text>}
-                <View style={styles.activityInfo}>
-                  <Text style={styles.activityMeta}>
-                    {new Date(activity.activity_date).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                    {" (by "}
-                    {isCurrentUser ? "you" : loggedBy}
-                    {")"}
-                  </Text>
-                  {activity.notes && <Text style={styles.activityNotes}>{activity.notes}</Text>}
-                  {activity.location_label && (
-                    <View style={styles.locationRow}>
-                      <MapPin size={12} color={colors.mutedForeground} />
-                      <Text style={styles.activityMeta}>
-                        {countryFlag(activity.location_country)} {activity.location_label}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                {isCurrentUser && (
-                  <View style={styles.activityActions}>
-                    <Pressable onPress={() => handleEditClick(activity)} style={styles.iconButton}>
-                      <Pencil size={16} color={colors.foreground} />
-                    </Pressable>
-                    <Pressable onPress={() => handleDelete(activity.id)} style={styles.iconButton}>
-                      <Trash2 size={16} color={colors.destructive} />
-                    </Pressable>
-                  </View>
-                )}
-              </View>
-            );
-          })}
-
-          <Pressable onPress={() => setSelectedDay(null)} style={styles.cancelButton}>
-            <Text style={styles.cancelButtonText}>Close</Text>
-          </Pressable>
-        </ScrollView>
-      </Modal>
-
-      {/* Edit modal */}
-      <Modal visible={!!editingActivity} animationType="slide" onRequestClose={() => setEditingActivity(null)}>
-        <SafeAreaProvider>
-        <SafeAreaView style={styles.modalContainer} edges={["top"]}>
-        <ScrollView contentContainerStyle={styles.modalContent}>
-          <Text style={styles.modalTitle}>Edit Activity</Text>
-
-          <Text style={styles.fieldLabel}>Date & time</Text>
-          <DateTimeField value={editDateTime} onChange={setEditDateTime} maximumDate={new Date()} />
-
-          <Text style={styles.fieldLabel}>Emoji</Text>
-          <EmojiSelector selectedEmoji={editEmoji} onSelect={setEditEmoji} />
-
-          <Text style={styles.fieldLabel}>Notes (optional)</Text>
-          <TextInput
-            value={editNotes}
-            onChangeText={setEditNotes}
-            placeholder="Add a note..."
-            maxLength={200}
-            style={styles.input}
-            placeholderTextColor={colors.mutedForeground}
-          />
-
-          <Text style={styles.fieldLabel}>Location (optional)</Text>
-          <LocationPicker value={editLocation} onChange={setEditLocation} />
-
-          <Pressable
-            onPress={handleSaveEdit}
-            disabled={!editEmoji}
-            style={[styles.primaryButton, !editEmoji && styles.primaryButtonDisabled]}
-          >
-            <Text style={styles.primaryButtonText}>Save Changes</Text>
-          </Pressable>
-          <Pressable onPress={() => setEditingActivity(null)} style={styles.cancelButton}>
-            <Text style={styles.cancelButtonText}>Cancel</Text>
-          </Pressable>
-        </ScrollView>
-        </SafeAreaView>
-        </SafeAreaProvider>
+      {/* Day panel */}
+      <Modal visible={selectedDay !== null} transparent animationType="slide" onRequestClose={() => setSelectedDay(null)}>
+        <View style={styles.panelRoot}>
+          <Pressable style={styles.panelDim} onPress={() => setSelectedDay(null)} accessibilityLabel="Close" />
+          <View style={styles.panel}>
+            <View style={styles.grabber} />
+            {renderPanel()}
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -586,108 +607,41 @@ const styles = StyleSheet.create({
   },
   dayNumberFaded: {
     color: colors.mutedForeground,
+  },  dayCellSelected: {
+    borderWidth: 2,
+    borderColor: colors.foreground,
   },
-  modalContainer: {
-    flex: 1,
+  panelRoot: { flex: 1, justifyContent: "flex-end" },
+  panelDim: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(44,34,33,0.35)" },
+  panel: {
     backgroundColor: colors.background,
-  },
-  modalContent: {
-    padding: spacing.lg,
-    paddingTop: spacing.xl,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: 34,
+    paddingTop: 10,
     gap: spacing.sm,
   },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: colors.foreground,
-    marginBottom: spacing.sm,
-  },
-  specialBanner: {
-    backgroundColor: colors.primary + "0d",
-    borderWidth: 2,
-    borderColor: colors.primary + "80",
-    borderRadius: radius.sm,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  specialBannerText: {
-    fontWeight: "600",
-    color: colors.primary,
-  },
-  activityCard: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  activityEmoji: {
-    fontSize: 28,
-  },
-  activityInfo: {
-    flex: 1,
-  },
-  activityMeta: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.mutedForeground,
-  },
-  activityNotes: {
-    fontSize: 13,
-    color: colors.foreground,
-    fontStyle: "italic",
-    marginTop: 2,
-  },
-  locationRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginTop: 2,
-  },
-  activityActions: {
-    flexDirection: "row",
-    gap: spacing.xs,
-  },
-  iconButton: {
-    padding: spacing.sm,
-  },
-  fieldLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.foreground,
-    marginTop: spacing.sm,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.input,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    color: colors.foreground,
-  },
-  primaryButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.md,
-    alignItems: "center",
-    marginTop: spacing.lg,
-  },
-  primaryButtonDisabled: {
-    opacity: 0.5,
-  },
-  primaryButtonText: {
-    color: colors.primaryForeground,
-    fontWeight: "600",
-  },
-  cancelButton: {
-    alignItems: "center",
-    paddingVertical: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  cancelButtonText: {
-    color: colors.mutedForeground,
-  },
+  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: 4 },
+  panelTitle: { fontSize: 17, fontWeight: "700", color: colors.foreground },
+  specialBanner: { backgroundColor: colors.primary + "1a", borderRadius: radius.sm, padding: spacing.sm },
+  specialBannerText: { fontSize: 14, color: colors.foreground, textAlign: "center" },
+  activityCard: { backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
+  activityTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  activityEmoji: { fontSize: 30 },
+  activityInfo: { flex: 1 },
+  activityMeta: { fontSize: 13, fontWeight: "600", color: colors.mutedForeground },
+  activityNotes: { fontSize: 14, color: colors.foreground, marginTop: 2 },
+  locationRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  buttonRow: { flexDirection: "row", gap: spacing.sm },
+  btnFlex: { flex: 1 },
+  btnDark: { backgroundColor: colors.foreground, borderRadius: radius.md, paddingVertical: 14, alignItems: "center" },
+  btnDarkText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  btnGhost: { borderRadius: radius.md, paddingVertical: 13, alignItems: "center", borderWidth: 1, borderColor: colors.border },
+  btnGhostText: { color: colors.foreground, fontSize: 15, fontWeight: "600" },
+  btnGhostDestructiveText: { color: "#B0443A", fontSize: 15, fontWeight: "600" },
+  planBox: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md },
+  planEmoji: { fontSize: 28 },
+  planText: { flex: 1, fontSize: 14, color: colors.foreground },
+  hint: { fontSize: 13, color: colors.mutedForeground, textAlign: "center" },
 });
