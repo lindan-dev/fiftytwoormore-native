@@ -3,13 +3,13 @@
 // home screen.
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CalendarDays, MapPin, BarChart3, Heart } from "lucide-react-native";
+import { Flame, MapPin, BarChart3, Heart } from "lucide-react-native";
 import { colors } from "../theme/colors";
 
 export type TabKey = "together" | "map" | "insights" | "us";
 
 const TABS: { key: TabKey; label: string; Icon: typeof Heart }[] = [
-  { key: "together", label: "Together", Icon: CalendarDays },
+  { key: "together", label: "Together", Icon: Flame },
   { key: "map", label: "Map", Icon: MapPin },
   { key: "insights", label: "Insights", Icon: BarChart3 },
   { key: "us", label: "Us", Icon: Heart },
@@ -30,7 +30,7 @@ export default function BottomBar({ active, onChange }: { active: TabKey; onChan
             accessibilityState={{ selected: on }}
             accessibilityLabel={label}
           >
-            <Icon size={22} color={on ? "#fff" : "#9A8D89"} />
+            <Icon size={22} color={on ? "#fff" : "#9A8F8B"} strokeWidth={on ? 2.4 : 2} />
             <Text style={[styles.label, on && styles.labelOn]}>{label}</Text>
           </Pressable>
         );
@@ -42,6 +42,6 @@ export default function BottomBar({ active, onChange }: { active: TabKey; onChan
 const styles = StyleSheet.create({
   bar: { flexDirection: "row", backgroundColor: colors.foreground, paddingTop: 10 },
   tab: { flex: 1, alignItems: "center", gap: 3, paddingVertical: 2 },
-  label: { fontSize: 11, fontWeight: "600", color: "#9A8D89" },
+  label: { fontSize: 11, fontWeight: "600", color: "#9A8F8B" },
   labelOn: { color: "#fff" },
 });

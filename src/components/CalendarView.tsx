@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
   },
   dayCell: {
     width: CELL_WIDTH_PERCENT,
-    aspectRatio: 1,
+    height: 44,
     borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",

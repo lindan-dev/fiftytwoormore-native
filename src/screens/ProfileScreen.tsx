@@ -261,7 +261,7 @@ export default function ProfileScreen({ embedded = false, onLeave }: { embedded?
   if (loading) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
-        <Heart size={48} color={colors.primary} />
+        <Heart size={48} color={colors.foreground} />
       </SafeAreaView>
     );
   }
@@ -334,7 +334,7 @@ export default function ProfileScreen({ embedded = false, onLeave }: { embedded?
           )}
 
           <Pressable style={styles.primaryButton} onPress={handleSave} disabled={saving}>
-            {saving ? <ActivityIndicator color={colors.primaryForeground} /> : <Text style={styles.primaryButtonText}>Save Changes</Text>}
+            {saving ? <ActivityIndicator color={"#fff"} /> : <Text style={styles.primaryButtonText}>Save Changes</Text>}
           </Pressable>
         </View>
 
@@ -366,10 +366,10 @@ export default function ProfileScreen({ embedded = false, onLeave }: { embedded?
 
             <Pressable style={styles.destructiveButton} onPress={handleDisconnect} disabled={disconnecting}>
               {disconnecting ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color="#B0443A" />
               ) : (
                 <>
-                  <Trash2 size={16} color="#fff" />
+                  <Trash2 size={16} color="#B0443A" />
                   <Text style={styles.destructiveButtonText}>Disconnect from Partner</Text>
                 </>
               )}
@@ -409,7 +409,7 @@ export default function ProfileScreen({ embedded = false, onLeave }: { embedded?
                   }
                 }
               }}
-              trackColor={{ false: colors.muted, true: colors.primary }}
+              trackColor={{ false: colors.muted, true: colors.foreground }}
             />
           </View>
         </View>
@@ -428,10 +428,10 @@ export default function ProfileScreen({ embedded = false, onLeave }: { embedded?
 
           <Pressable style={styles.destructiveButton} onPress={handleDeleteAccount} disabled={deleting}>
             {deleting ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color="#B0443A" />
             ) : (
               <>
-                <UserX size={16} color="#fff" />
+                <UserX size={16} color="#B0443A" />
                 <Text style={styles.destructiveButtonText}>Forget Me</Text>
               </>
             )}
@@ -523,14 +523,14 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: 2,
-    borderColor: colors.primary + "33",
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.sm,
   },
   destructiveCard: {
-    borderColor: colors.destructive + "33",
+    borderColor: colors.border,
   },
   cardHeaderRow: {
     flexDirection: "row",
@@ -542,12 +542,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.foreground,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarDestructive: {
-    backgroundColor: colors.destructive,
+    backgroundColor: colors.foreground,
   },
   cardHeaderText: {
     flex: 1,
@@ -568,15 +568,17 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   input: {
-    borderWidth: 2,
+    backgroundColor: "#fff",
+    borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.sm,
+    borderRadius: 14,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     color: colors.foreground,
   },
   inputDisabled: {
-    backgroundColor: colors.muted,
+    backgroundColor: "#fff",
+    opacity: 0.6,
   },
   dateText: {
     color: colors.foreground,
@@ -587,14 +589,15 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   primaryButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.md,
+    backgroundColor: colors.foreground,
+    borderRadius: 16,
+    height: 48,
+    justifyContent: "center",
     alignItems: "center",
     marginTop: spacing.sm,
   },
   primaryButtonText: {
-    color: colors.primaryForeground,
+    color: "#fff",
     fontWeight: "600",
   },
   destructiveButton: {
@@ -602,12 +605,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.xs,
-    backgroundColor: colors.destructive,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.md,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    height: 48,
   },
   destructiveButtonText: {
-    color: "#fff",
+    color: "#B0443A",
     fontWeight: "600",
   },
   privacyLink: {
@@ -638,9 +643,9 @@ const styles = StyleSheet.create({
   },
   adminButton: {
     backgroundColor: colors.card,
-    borderWidth: 2,
+    borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: 16,
     paddingVertical: spacing.md,
     alignItems: "center",
   },

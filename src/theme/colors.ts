@@ -8,13 +8,13 @@
 // string produces an invalid, silently-broken color. Keep these as hex.
 export const colors = {
   background: "#F2EBE3",
-  foreground: "#2C2221",
+  foreground: "#000000",
 
   card: "#FFFFFF",
-  cardForeground: "#2C2221",
+  cardForeground: "#000000",
 
   popover: "#FFFFFF",
-  popoverForeground: "#2C2221",
+  popoverForeground: "#000000",
 
   primary: "#ED765E",
   primaryForeground: "#FFFFFF",

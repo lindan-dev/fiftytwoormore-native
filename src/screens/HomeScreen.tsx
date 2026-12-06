@@ -39,6 +39,8 @@ import CalendarView, { type CalendarActivity } from "../components/CalendarView"
 import ActivityMapView from "../components/ActivityMapView";
 import StatsView from "../components/StatsView";
 import StreakCard from "../components/StreakCard";
+import MapCard from "../components/MapCard";
+import InsightsCard from "../components/InsightsCard";
 import WeeklyQuestion from "../components/WeeklyQuestion";
 import ProfileScreen from "./ProfileScreen";
 import { useFeatureFlag } from "../lib/featureFlags";
@@ -521,6 +523,20 @@ export default function HomeScreen() {
   const isWithinFirstTwoWeeks = new Date().getMonth() === 0 && new Date().getDate() <= 14;
   const hasPreviousYearData = activities.some((a) => new Date(a.activity_date).getFullYear() === previousYear);
 
+  const helloBlock = (
+    <View style={styles.hello}>
+      <Text style={styles.helloSub}>{format(new Date(), "EEEE d MMMM")}</Text>
+      <Text style={styles.helloTitle}>You and {partnerName}</Text>
+    </View>
+  );
+
+  const logNowButton = (
+    <Pressable style={styles.logNowButton} onPress={openLogSheet} accessibilityRole="button">
+      <Plus size={20} color={colors.primaryForeground} />
+      <Text style={styles.logNowText}>Log Now</Text>
+    </Pressable>
+  );
+
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.topBar} edges={["top"]}>
@@ -552,10 +568,7 @@ export default function HomeScreen() {
               <>
             {hasPartner ? (
               <>
-                <View style={styles.hello}>
-                  <Text style={styles.helloSub}>{format(new Date(), "EEEE d MMMM")}</Text>
-                  <Text style={styles.helloTitle}>You and {partnerName}</Text>
-                </View>
+                {helloBlock}
 
                 {hasPreviousYearData && isWithinFirstTwoWeeks && (
                   <Pressable style={styles.yirCard} onPress={() => navigation.navigate("YearInReview", { year: previousYear })}>
@@ -697,10 +710,7 @@ export default function HomeScreen() {
             )}
 
 
-                <Pressable style={styles.logNowButton} onPress={openLogSheet} accessibilityRole="button">
-                  <Plus size={20} color={colors.primaryForeground} />
-                  <Text style={styles.logNowText}>Log Now</Text>
-                </Pressable>
+                {logNowButton}
 
                 <CalendarView
                   activities={activities}
@@ -713,9 +723,20 @@ export default function HomeScreen() {
               </>
             )}
 
-            {tab === "map" && <ActivityMapView activities={activities} />}
+            {tab === "map" && (
+              <>
+                {hasPartner && helloBlock}
+                <MapCard activities={activities} />
+                {logNowButton}
+                <ActivityMapView activities={activities} />
+              </>
+            )}
 
             {tab === "insights" && (
+              <>
+              {hasPartner && helloBlock}
+              <InsightsCard activities={activities} />
+              {logNowButton}
               <StatsView
                 activities={activities}
                 benchmarkOptIn={benchmarkOptIn}
@@ -723,6 +744,7 @@ export default function HomeScreen() {
                 cohortData={cohortData}
                 onViewYearInReview={(year) => navigation.navigate("YearInReview", { year })}
               />
+              </>
             )}
 
             {/* The "Support our project" payment link was removed from the app: Apple treats a link that
@@ -759,9 +781,9 @@ const styles = StyleSheet.create({
   brandText: { color: "#fff", fontSize: 18, fontWeight: "700" },
   topBarButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   body: { flex: 1 },
-  hello: { gap: 2, paddingTop: spacing.sm },
-  helloTitle: { fontSize: 32, fontWeight: "700", color: colors.foreground },
-  helloSub: { fontSize: 15, color: colors.mutedForeground },
+  hello: { gap: 0, paddingTop: 2, paddingHorizontal: 4 },
+  helloTitle: { fontSize: 28, fontWeight: "700", color: colors.foreground, letterSpacing: -0.5 },
+  helloSub: { fontSize: 14, color: colors.mutedForeground },
   streakCard: { gap: spacing.md },
   screen: {
     flex: 1,
@@ -809,8 +831,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   content: {
-    padding: spacing.md,
-    gap: spacing.sm,
+    padding: spacing.lg,
+    gap: spacing.md,
     paddingBottom: spacing.xxl,
   },
   card: {
@@ -957,8 +979,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: spacing.xs,
     backgroundColor: colors.primary,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.md,
+    borderRadius: 16,
+    height: 48,
   },
   logNowText: {
     color: colors.primaryForeground,

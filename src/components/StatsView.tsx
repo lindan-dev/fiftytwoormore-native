@@ -81,7 +81,7 @@ function getCohortLabel(cohortKey: string): string {
 
 function TrendBadge({ difference, label = "vs previous" }: { difference: number; label?: string }) {
   const Icon = difference > 0 ? TrendingUp : difference < 0 ? TrendingDown : Minus;
-  const color = difference > 0 ? "#22c55e" : difference < 0 ? "#ef4444" : colors.mutedForeground;
+  const color = difference > 0 ? "#2F7D57" : difference < 0 ? "#B0443A" : colors.mutedForeground;
   return (
     <View style={styles.trendRow}>
       <Icon size={14} color={color} />
@@ -108,7 +108,7 @@ function SimpleStatCard({
   icon: Icon,
   title,
   value,
-  color = colors.primary,
+  color = colors.foreground,
   difference,
   comparisonLabel,
 }: {
@@ -326,8 +326,8 @@ export default function StatsView({
   if (compact) {
     return (
       <View style={styles.grid2}>
-        <SimpleStatCard icon={Flame} title="Current Streak" value={calculateStreaks.currentStreak} color="#f97316" />
-        <SimpleStatCard icon={Calendar} title="Longest Streak" value={calculateStreaks.longestStreak} color={colors.primary} />
+        <SimpleStatCard icon={Flame} title="Current Streak" value={calculateStreaks.currentStreak} color={colors.foreground} />
+        <SimpleStatCard icon={Calendar} title="Longest Streak" value={calculateStreaks.longestStreak} color={colors.foreground} />
       </View>
     );
   }
@@ -337,14 +337,6 @@ export default function StatsView({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>Statistics</Text>
-
-      <View style={styles.grid1}>
-        <StatCard title="This Week" current={weekStats.currentCount} difference={weekStats.difference} />
-        <StatCard title="This Month" current={monthStats.currentCount} difference={monthStats.difference} />
-        <StatCard title="This Year" current={yearStats.currentCount} difference={yearStats.difference} />
-      </View>
-
       <Text style={styles.subTitle}>Consistency</Text>
       <View style={styles.grid2}>
         <View style={styles.card}>
@@ -361,25 +353,25 @@ export default function StatsView({
           <View style={styles.streakHealthRow}>
             {streakHealth === "safe" && (
               <>
-                <CheckCircle size={20} color="#22c55e" />
-                <View style={[styles.badge, { borderColor: "#22c55e66" }]}>
-                  <Text style={[styles.badgeText, { color: "#16a34a" }]}>Safe</Text>
+                <CheckCircle size={20} color={colors.foreground} />
+                <View style={[styles.badge, { borderColor: colors.foreground }]}>
+                  <Text style={[styles.badgeText, { color: colors.foreground }]}>Safe</Text>
                 </View>
               </>
             )}
             {streakHealth === "watch" && (
               <>
-                <AlertTriangle size={20} color="#f59e0b" />
-                <View style={[styles.badge, { borderColor: "#f59e0b66" }]}>
-                  <Text style={[styles.badgeText, { color: "#d97706" }]}>Watch</Text>
+                <AlertTriangle size={20} color={colors.foreground} />
+                <View style={[styles.badge, { borderColor: colors.foreground }]}>
+                  <Text style={[styles.badgeText, { color: colors.foreground }]}>Watch</Text>
                 </View>
               </>
             )}
             {streakHealth === "atRisk" && (
               <>
-                <Shield size={20} color="#ef4444" />
-                <View style={[styles.badge, { borderColor: "#ef444466" }]}>
-                  <Text style={[styles.badgeText, { color: "#dc2626" }]}>At Risk</Text>
+                <Shield size={20} color="#B0443A" />
+                <View style={[styles.badge, { borderColor: "#B0443A" }]}>
+                  <Text style={[styles.badgeText, { color: "#B0443A" }]}>At Risk</Text>
                 </View>
               </>
             )}
@@ -406,7 +398,7 @@ export default function StatsView({
                     {bestYear.count} {bestYear.count === 1 ? "activity" : "activities"}
                   </Text>
                 </View>
-                <Rabbit size={28} color="#eab308" />
+                <Rabbit size={28} color={colors.foreground} />
               </View>
             )}
             {bestMonth && (
@@ -420,7 +412,7 @@ export default function StatsView({
                     {bestMonth.count} {bestMonth.count === 1 ? "activity" : "activities"}
                   </Text>
                 </View>
-                <Calendar size={28} color={colors.primary} />
+                <Calendar size={28} color={colors.foreground} />
               </View>
             )}
             {bestWeek && (
@@ -434,7 +426,7 @@ export default function StatsView({
                     {bestWeek.count} {bestWeek.count === 1 ? "activity" : "activities"}
                   </Text>
                 </View>
-                <Flame size={28} color="#f97316" />
+                <Flame size={28} color={colors.foreground} />
               </View>
             )}
           </View>
@@ -454,23 +446,23 @@ export default function StatsView({
       </View>
 
       <View style={styles.grid2}>
-        <SimpleStatCard icon={Rabbit} title="Double Days" value={getBunnyComparison("doubleDays").current} color="#3b82f6" difference={getBunnyComparison("doubleDays").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
-        <SimpleStatCard icon={Rabbit} title="Triple Days" value={getBunnyComparison("tripleDays").current} color="#a855f7" difference={getBunnyComparison("tripleDays").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
+        <SimpleStatCard icon={Rabbit} title="Double Days" value={getBunnyComparison("doubleDays").current} color={colors.foreground} difference={getBunnyComparison("doubleDays").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
+        <SimpleStatCard icon={Rabbit} title="Triple Days" value={getBunnyComparison("tripleDays").current} color={colors.foreground} difference={getBunnyComparison("tripleDays").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
       </View>
 
       <View style={styles.grid2}>
-        <SimpleStatCard icon={Sunrise} title="Early Bird" value={getTimeOfDayComparison("earlyBird").current} color="#f59e0b" difference={getTimeOfDayComparison("earlyBird").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
-        <SimpleStatCard icon={Coffee} title="Lazy Morning" value={getTimeOfDayComparison("lazyMorning").current} color="#a16207" difference={getTimeOfDayComparison("lazyMorning").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
-        <SimpleStatCard icon={Sun} title="Nooner" value={getTimeOfDayComparison("nooner").current} color="#eab308" difference={getTimeOfDayComparison("nooner").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
-        <SimpleStatCard icon={Sunset} title="Afternoon Delight" value={getTimeOfDayComparison("afternoon").current} color="#fb923c" difference={getTimeOfDayComparison("afternoon").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
-        <SimpleStatCard icon={Stars} title="Evening Bliss" value={getTimeOfDayComparison("evening").current} color="#a855f7" difference={getTimeOfDayComparison("evening").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
-        <SimpleStatCard icon={Moon} title="Night Owl" value={getTimeOfDayComparison("nightOwl").current} color="#6366f1" difference={getTimeOfDayComparison("nightOwl").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
+        <SimpleStatCard icon={Sunrise} title="Early Bird" value={getTimeOfDayComparison("earlyBird").current} color={colors.foreground} difference={getTimeOfDayComparison("earlyBird").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
+        <SimpleStatCard icon={Coffee} title="Lazy Morning" value={getTimeOfDayComparison("lazyMorning").current} color={colors.foreground} difference={getTimeOfDayComparison("lazyMorning").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
+        <SimpleStatCard icon={Sun} title="Nooner" value={getTimeOfDayComparison("nooner").current} color={colors.foreground} difference={getTimeOfDayComparison("nooner").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
+        <SimpleStatCard icon={Sunset} title="Afternoon Delight" value={getTimeOfDayComparison("afternoon").current} color={colors.foreground} difference={getTimeOfDayComparison("afternoon").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
+        <SimpleStatCard icon={Stars} title="Evening Bliss" value={getTimeOfDayComparison("evening").current} color={colors.foreground} difference={getTimeOfDayComparison("evening").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
+        <SimpleStatCard icon={Moon} title="Night Owl" value={getTimeOfDayComparison("nightOwl").current} color={colors.foreground} difference={getTimeOfDayComparison("nightOwl").difference} comparisonLabel={comparisonLabels[periodStats.comparison]} />
       </View>
 
       {benchmarkOptIn && (
         <>
           <View style={styles.rowGap}>
-            <Users size={18} color={colors.primary} />
+            <Users size={18} color={colors.foreground} />
             <Text style={styles.subTitle}>Benchmarks</Text>
           </View>
           <Text style={styles.captionText}>
@@ -504,13 +496,13 @@ export default function StatsView({
                     <View style={styles.trendRow}>
                       {row.value >= row.median ? (
                         <>
-                          <ArrowUp size={12} color="#22c55e" />
-                          <Text style={{ color: "#16a34a", fontSize: 12 }}>Above cohort median</Text>
+                          <ArrowUp size={12} color="#2F7D57" />
+                          <Text style={{ color: colors.foreground, fontSize: 12 }}>Above cohort median</Text>
                         </>
                       ) : (
                         <>
-                          <ArrowDown size={12} color="#f59e0b" />
-                          <Text style={{ color: "#d97706", fontSize: 12 }}>Slightly under cohort median</Text>
+                          <ArrowDown size={12} color={colors.foreground} />
+                          <Text style={{ color: colors.foreground, fontSize: 12 }}>Slightly under cohort median</Text>
                         </>
                       )}
                     </View>
@@ -534,7 +526,7 @@ export default function StatsView({
       {hasPreviousYearData && onViewYearInReview && (
         <Pressable style={styles.yirCard} onPress={() => onViewYearInReview(previousYear)}>
           <View style={styles.rowGap}>
-            <Sparkles size={28} color={colors.primary} />
+            <Sparkles size={28} color={colors.foreground} />
             <View>
               <Text style={styles.cardLabel}>Year in Review</Text>
               <Text style={styles.captionText}>Relive your {previousYear} highlights</Text>
@@ -583,9 +575,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: "45%",
     backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: 2,
-    borderColor: colors.primary + "1a",
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.md,
   },
   simpleCard: {
@@ -604,13 +596,13 @@ const styles = StyleSheet.create({
   bigNumber: {
     fontSize: 30,
     fontWeight: "700",
-    color: colors.primary,
+    color: colors.foreground,
     marginBottom: spacing.xs,
   },
   mediumNumber: {
     fontSize: 18,
     fontWeight: "700",
-    color: colors.primary,
+    color: colors.foreground,
   },
   trendRow: {
     flexDirection: "row",
@@ -636,7 +628,7 @@ const styles = StyleSheet.create({
   progressFill: {
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.foreground,
   },
   captionText: {
     fontSize: 11,
@@ -662,7 +654,7 @@ const styles = StyleSheet.create({
     marginLeft: "auto",
     fontSize: 18,
     fontWeight: "700",
-    color: colors.primary,
+    color: colors.foreground,
   },
   benchmarkRow: {
     flexDirection: "row",
@@ -678,15 +670,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: colors.primary + "0d",
-    borderWidth: 2,
-    borderColor: colors.primary + "33",
-    borderRadius: radius.md,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 24,
     padding: spacing.md,
     marginTop: spacing.sm,
   },
   viewLink: {
-    color: colors.primary,
+    color: "#fff",
+    backgroundColor: colors.foreground,
     fontWeight: "600",
+    overflow: "hidden",
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
   },
 });
