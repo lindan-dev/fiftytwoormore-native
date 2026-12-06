@@ -736,8 +736,8 @@ export default function HomeScreen() {
 
       <LogSheet
         visible={!!sheet}
-        mode={lastSheet.mode}
-        initial={lastSheet.initial}
+        mode={(sheet ?? lastSheet).mode}
+        initial={(sheet ?? lastSheet).initial}
         onSubmit={handleSheetSubmit}
         onClose={closeSheet}
       />
