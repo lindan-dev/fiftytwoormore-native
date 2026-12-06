@@ -38,7 +38,7 @@ import BottomBar, { type TabKey } from "../components/BottomBar";
 import CalendarView, { type CalendarActivity } from "../components/CalendarView";
 import ActivityMapView from "../components/ActivityMapView";
 import StatsView from "../components/StatsView";
-import YearGoalTracker from "../components/YearGoalTracker";
+import StreakCard from "../components/StreakCard";
 import WeeklyQuestion from "../components/WeeklyQuestion";
 import ProfileScreen from "./ProfileScreen";
 import { useFeatureFlag } from "../lib/featureFlags";
@@ -526,7 +526,7 @@ export default function HomeScreen() {
       <SafeAreaView style={styles.topBar} edges={["top"]}>
         <View style={styles.topBarRow}>
           <View style={styles.brand}>
-            <Heart size={16} color="#fff" fill="#fff" />
+            <Heart size={22} color="#fff" fill="#fff" />
             <Text style={styles.brandText}>fiftytwoormore</Text>
           </View>
           <Pressable
@@ -553,10 +553,8 @@ export default function HomeScreen() {
             {hasPartner ? (
               <>
                 <View style={styles.hello}>
+                  <Text style={styles.helloSub}>{format(new Date(), "EEEE d MMMM")}</Text>
                   <Text style={styles.helloTitle}>You and {partnerName}</Text>
-                  <Text style={styles.helloSub}>
-                    {activities.length} {activities.length === 1 ? "moment" : "moments"} and counting 🔥
-                  </Text>
                 </View>
 
                 {hasPreviousYearData && isWithinFirstTwoWeeks && (
@@ -573,8 +571,7 @@ export default function HomeScreen() {
 
                 {activities.length > 0 && (
                   <View style={styles.streakCard}>
-                    <StatsView activities={activities} compact />
-                    <YearGoalTracker activities={activities} />
+                    <StreakCard activities={activities} />
                   </View>
                 )}
               </>
@@ -759,12 +756,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   brand: { flexDirection: "row", alignItems: "center", gap: 8 },
-  brandText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  brandText: { color: "#fff", fontSize: 18, fontWeight: "700" },
   topBarButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   body: { flex: 1 },
   hello: { gap: 2, paddingTop: spacing.sm },
-  helloTitle: { fontSize: 28, fontWeight: "800", color: colors.foreground },
-  helloSub: { fontSize: 14, color: colors.mutedForeground },
+  helloTitle: { fontSize: 32, fontWeight: "700", color: colors.foreground },
+  helloSub: { fontSize: 15, color: colors.mutedForeground },
   streakCard: { gap: spacing.md },
   screen: {
     flex: 1,
