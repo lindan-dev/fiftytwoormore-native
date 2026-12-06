@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radius.md,
     overflow: "hidden",
-    height: 480,
+    height: 340,
   },
   map: {
     flex: 1,

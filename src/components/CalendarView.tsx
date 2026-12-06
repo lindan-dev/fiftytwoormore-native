@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, Modal, StyleSheet, Alert } from "react-native";
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react-native";
 import OnThisDay from "./OnThisDay";
+import { useFeatureFlag } from "../lib/featureFlags";
 import { countryFlag } from "../lib/countryFlag";
 import { supabase } from "../integrations/supabase/client";
 import { colors, radius, spacing } from "../theme/colors";
@@ -69,6 +70,7 @@ function chunkDays<T>(items: T[], size: number): T[][] {
 }
 
 export default function CalendarView({ activities, currentUserId, onDelete, onEdit, onLogToday, moments }: CalendarViewProps) {
+  const onThisDayEnabled = useFeatureFlag("on_this_day");
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
@@ -463,7 +465,7 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
         ))}
       </View>
 
-      <OnThisDay activities={activities} userId={currentUserId} />
+      {onThisDayEnabled && <OnThisDay activities={activities} userId={currentUserId} />}
 
       {/* Day panel */}
       <Modal visible={selectedDay !== null} transparent animationType="slide" onRequestClose={() => setSelectedDay(null)}>
