@@ -25,10 +25,17 @@ export default function MapCard({ activities }: { activities: Located[] }) {
     return { places: placeSet.size, countries: ordered };
   }, [activities]);
 
-  const flags = countries.slice(0, 5).map((cc) => countryFlag(cc)).filter(Boolean).join("  ");
+  const MAX_FLAGS = 10;
+  const flags = countries.slice(0, MAX_FLAGS).map((cc) => countryFlag(cc)).filter(Boolean).join("  ");
+  const extra = countries.length - MAX_FLAGS;
 
   return (
-    <TabCard icon={MapPin} footer={<Text style={styles.flags} numberOfLines={1}>{flags}</Text>}>
+    <TabCard icon={MapPin} footer={
+        <Text style={styles.flags} numberOfLines={1}>
+          {flags}
+          {extra > 0 ? <Text style={styles.more}>{"   +" + extra}</Text> : null}
+        </Text>
+      }>
       <Text style={styles.title} numberOfLines={1}>
         Around the world
       </Text>
@@ -46,4 +53,5 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: "700", color: colors.foreground, letterSpacing: -0.3 },
   sub: { fontSize: 14, color: colors.mutedForeground, marginTop: 1 },
   flags: { fontSize: 15, lineHeight: 16 },
+  more: { fontSize: 13, fontWeight: "600", color: colors.mutedForeground },
 });
