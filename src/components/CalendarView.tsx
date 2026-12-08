@@ -3,6 +3,7 @@
 //  - tapping a day opens a small panel at the bottom (not a full-screen modal)
 //  - the panel carries Edit / Delete for my own logged moments (the edit form itself is the
 //    same bottom sheet as logging, owned by the home screen)
+//  - today and every earlier day can be logged: tap the day, then "Log" (today) or "Log this day".
 //  - planned moments (flag `planned_moments`) show here as ❓ (waiting) and ❗ (agreed) on
 //    future days only; today and future days offer "Plan this day"; the partner can only
 //    confirm; a plan can only be removed, never logged ahead of time
@@ -52,8 +53,8 @@ interface CalendarViewProps {
   currentUserId?: string;
   onDelete: (id: string) => void;
   onEdit: (activity: Activity) => void;
-  /** Opens the log sheet (today only). */
-  onLogToday: () => void;
+  /** Opens the log sheet for that day (today or an earlier day). */
+  onLogDay: (day: Date) => void;
   /** Planned moments; absent or disabled while the flag is off. */
   moments?: MomentsApi;
 }
@@ -69,7 +70,7 @@ function chunkDays<T>(items: T[], size: number): T[][] {
   return rows;
 }
 
-export default function CalendarView({ activities, currentUserId, onDelete, onEdit, onLogToday, moments }: CalendarViewProps) {
+export default function CalendarView({ activities, currentUserId, onDelete, onEdit, onLogDay, moments }: CalendarViewProps) {
   const onThisDayEnabled = useFeatureFlag("on_this_day");
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
@@ -178,7 +179,8 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
     const special = getSpecialEvent(day);
     const hasContent = getDayActivities(day).length > 0 || special.isBirthday || special.isAnniversary;
     const canPlan = !!moments?.enabled && key >= todayKey;
-    if (hasContent || canPlan) setSelectedDay(day);
+    const canLog = key <= todayKey;
+    if (hasContent || canPlan || canLog) setSelectedDay(day);
   };
 
   const handleDelete = (id: string) => {
@@ -208,6 +210,7 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
     const partnerName = moments?.partnerName ?? "Your partner";
     const planOpen = !!moments?.enabled && key >= todayKey;
     const tooFar = planOpen && !!moments?.lastDay && key > moments.lastDay;
+    const canLogDay = key <= todayKey;
 
     return (
       <>
@@ -267,7 +270,9 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
         {dayActs.length === 0 &&
           plans.map((m) => (
             <View key={m.id} style={styles.planBox}>
-              <Text style={styles.planEmoji}>{m.confirmed ? "❗" : "❓"}</Text>
+              <View style={[styles.planChip, m.mine ? styles.chipMine : styles.chipPartner]}>
+                <Text style={styles.planEmoji}>{m.confirmed ? "❗" : "❓"}</Text>
+              </View>
               <Text style={styles.planText}>
                 {m.mine
                   ? m.confirmed
@@ -308,15 +313,17 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
 
         {dayActs.length === 0 && tooFar && <Text style={styles.hint}>Too far ahead to plan yet.</Text>}
 
-        {isTodayKey && !!moments?.enabled && (
+        {canLogDay && (
           <Pressable
             style={styles.btnGhost}
             onPress={() => {
+              const day = selectedDay;
               setSelectedDay(null);
-              setTimeout(() => onLogToday(), 400);
+              // iOS drops a modal that opens while another is still closing, so wait for the panel.
+              setTimeout(() => onLogDay(day), 400);
             }}
           >
-            <Text style={styles.btnGhostText}>Log</Text>
+            <Text style={styles.btnGhostText}>{isTodayKey ? "Log" : "Log this day"}</Text>
           </Pressable>
         )}
 
@@ -419,13 +426,16 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
               const dayPlans = plansFor(day);
               const planEmoji = !hasActivities && dayPlans.length > 0 ? (dayPlans.some((m) => m.confirmed) ? "❗" : "❓") : null;
               const canPlanDay = !!moments?.enabled && dayKey(day) >= todayKey;
+              const canLogDay = dayKey(day) <= todayKey;
+              const planMine = dayPlans.some((m) => m.mine);
+              const planPartner = dayPlans.some((m) => !m.mine);
               const isSelected = !!selectedDay && dayKey(selectedDay) === dayKey(day);
 
               return (
                 <Pressable
                   key={index}
                   onPress={() => handleDayPress(day)}
-                  disabled={!isCurrentMonth || !(isClickable || canPlanDay)}
+                  disabled={!isCurrentMonth || !(isClickable || canPlanDay || canLogDay)}
                   style={[
                     styles.dayCell,
                     !isCurrentMonth && styles.dayCellFaded,
@@ -440,7 +450,16 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
 
                   {!lastEmoji && planEmoji ? (
                     <View style={styles.dayEmojiWrap}>
-                      <Text style={styles.dayEmoji}>{planEmoji}</Text>
+                      {/* Ring = planned by me, filled = planned by my partner, both = ring and fill. */}
+                      <View
+                        style={[
+                          styles.dayChip,
+                          planMine && styles.chipMine,
+                          planPartner && styles.chipPartner,
+                        ]}
+                      >
+                        <Text style={styles.dayEmoji}>{planEmoji}</Text>
+                      </View>
                     </View>
                   ) : lastEmoji ? (
                     <View style={styles.dayEmojiWrap}>
@@ -643,7 +662,11 @@ const styles = StyleSheet.create({
   btnGhostText: { color: colors.foreground, fontSize: 15, fontWeight: "600" },
   btnGhostDestructiveText: { color: "#B0443A", fontSize: 15, fontWeight: "600" },
   planBox: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md },
-  planEmoji: { fontSize: 28 },
+  planEmoji: { fontSize: 22 },
+  planChip: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  dayChip: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  chipMine: { borderWidth: 1.5, borderColor: colors.foreground },
+  chipPartner: { backgroundColor: colors.border },
   planText: { flex: 1, fontSize: 14, color: colors.foreground },
   hint: { fontSize: 13, color: colors.mutedForeground, textAlign: "center" },
 });
