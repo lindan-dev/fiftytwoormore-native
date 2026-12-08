@@ -1,6 +1,6 @@
 // Planned moments for the calendar (Ticket 18, v1.1). The rules all live in the database
-// (migration 0007); this hook only loads moments_state() and sends the four actions. There is
-// no free text anywhere: a plan is just a day. Partner can only confirm. Nothing here says
+// (migration 0007); this hook only loads moments_state() and sends the four actions. A plan is
+// a day plus an optional short note (max 140 characters, set when planning). Partner can only confirm. Nothing here says
 // "missed": plans whose day has passed are never shown.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState } from "react-native";
@@ -8,7 +8,7 @@ import { supabase } from "../integrations/supabase/client";
 import { invokeFunction } from "../lib/supabaseFunctions";
 import { reportError } from "../lib/monitoring";
 import { useAnalytics } from "./useAnalytics";
-import { momentErrorKind, type MomentItem, type MomentsState } from "../lib/plannedMoments";
+import { momentErrorKind, NOTE_MAX, type MomentItem, type MomentsState } from "../lib/plannedMoments";
 
 export interface DayMoment extends MomentItem {
   mine: boolean;
@@ -22,7 +22,7 @@ export interface MomentsApi {
   busy: boolean;
   /** Plans (mine and partner's) that are still ahead, keyed "YYYY-MM-DD". */
   byDay: Record<string, DayMoment[]>;
-  plan: (day: string) => Promise<void>;
+  plan: (day: string, note?: string) => Promise<void>;
   confirm: (m: DayMoment) => Promise<void>;
   remove: (m: DayMoment) => Promise<void>;
   /** Marks my plan for that day as done once a moment has been logged on it. */
@@ -93,9 +93,11 @@ export function useMoments(active: boolean, refreshToken: number): MomentsApi {
     invokeFunction("notify-partner-planned", { body: { moment_id: momentId, kind } }).catch(() => {});
   };
 
-  const plan = (day: string) =>
+  const plan = (day: string, note?: string) =>
     run(async () => {
-      const { data, error } = await supabase.rpc("plan_moment", { p_date: day });
+      const clean = (note ?? "").trim().slice(0, NOTE_MAX);
+      // p_note is only sent when there is one, so a plan without a note works the same as before.
+      const { data, error } = await supabase.rpc("plan_moment", clean ? { p_date: day, p_note: clean } : { p_date: day });
       if (error) return fail(error, "plan_moment");
       track("moment_planned", {});
       await load();

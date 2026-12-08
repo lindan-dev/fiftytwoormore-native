@@ -8,7 +8,11 @@ export interface MomentItem {
   date: string;
   confirmed: boolean;
   completed: boolean;
+  /** Optional short note written when planning (max NOTE_MAX characters). */
+  note?: string | null;
 }
+
+export const NOTE_MAX = 140;
 
 export interface MomentsState {
   enabled: boolean;

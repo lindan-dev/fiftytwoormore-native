@@ -3,11 +3,13 @@
 //  - tapping a day opens a small panel at the bottom (not a full-screen modal)
 //  - the panel carries Edit / Delete for my own logged moments (the edit form itself is the
 //    same bottom sheet as logging, owned by the home screen)
+//  - today and every earlier day can be logged: tap the day, then "Log" (today) or "Log this day".
 //  - planned moments (flag `planned_moments`) show here as ❓ (waiting) and ❗ (agreed) on
 //    future days only; today and future days offer "Plan this day"; the partner can only
-//    confirm; a plan can only be removed, never logged ahead of time
+//    confirm; a plan can only be removed, never logged ahead of time; a plan can carry a short
+//    optional note (e.g. "Maybe some toys?") that both of us see in the day panel
 import { useEffect, useMemo, useState } from "react";
-import { View, Text, Pressable, Modal, StyleSheet, Alert } from "react-native";
+import { View, Text, Pressable, Modal, StyleSheet, Alert, TextInput, KeyboardAvoidingView, Platform } from "react-native";
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react-native";
 import OnThisDay from "./OnThisDay";
 import { useFeatureFlag } from "../lib/featureFlags";
@@ -15,6 +17,7 @@ import { countryFlag } from "../lib/countryFlag";
 import { supabase } from "../integrations/supabase/client";
 import { colors, radius, spacing } from "../theme/colors";
 import type { MomentsApi, DayMoment } from "../hooks/useMoments";
+import { NOTE_MAX } from "../lib/plannedMoments";
 import {
   startOfMonth,
   endOfMonth,
@@ -52,8 +55,8 @@ interface CalendarViewProps {
   currentUserId?: string;
   onDelete: (id: string) => void;
   onEdit: (activity: Activity) => void;
-  /** Opens the log sheet (today only). */
-  onLogToday: () => void;
+  /** Opens the log sheet for that day (today or an earlier day). */
+  onLogDay: (day: Date) => void;
   /** Planned moments; absent or disabled while the flag is off. */
   moments?: MomentsApi;
 }
@@ -69,10 +72,16 @@ function chunkDays<T>(items: T[], size: number): T[][] {
   return rows;
 }
 
-export default function CalendarView({ activities, currentUserId, onDelete, onEdit, onLogToday, moments }: CalendarViewProps) {
+export default function CalendarView({ activities, currentUserId, onDelete, onEdit, onLogDay, moments }: CalendarViewProps) {
   const onThisDayEnabled = useFeatureFlag("on_this_day");
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
+  const [planNote, setPlanNote] = useState("");
+  // A note belongs to the day it was typed for.
+  const selectedKey = selectedDay ? format(selectedDay, "yyyy-MM-dd") : null;
+  useEffect(() => {
+    setPlanNote("");
+  }, [selectedKey]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [anniversary, setAnniversary] = useState<string | null>(null);
   useEffect(() => {
@@ -178,7 +187,8 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
     const special = getSpecialEvent(day);
     const hasContent = getDayActivities(day).length > 0 || special.isBirthday || special.isAnniversary;
     const canPlan = !!moments?.enabled && key >= todayKey;
-    if (hasContent || canPlan) setSelectedDay(day);
+    const canLog = key <= todayKey;
+    if (hasContent || canPlan || canLog) setSelectedDay(day);
   };
 
   const handleDelete = (id: string) => {
@@ -208,6 +218,7 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
     const partnerName = moments?.partnerName ?? "Your partner";
     const planOpen = !!moments?.enabled && key >= todayKey;
     const tooFar = planOpen && !!moments?.lastDay && key > moments.lastDay;
+    const canLogDay = key <= todayKey;
 
     return (
       <>
@@ -268,15 +279,18 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
           plans.map((m) => (
             <View key={m.id} style={styles.planBox}>
               <Text style={styles.planEmoji}>{m.confirmed ? "❗" : "❓"}</Text>
-              <Text style={styles.planText}>
-                {m.mine
-                  ? m.confirmed
-                    ? `You planned this. ${partnerName} said sounds good.`
-                    : `You planned this. Waiting for ${partnerName}.`
-                  : m.confirmed
-                    ? `${partnerName} suggested this day. You said sounds good.`
-                    : `${partnerName} suggested this day.`}
-              </Text>
+              <View style={styles.planBody}>
+                <Text style={styles.planText}>
+                  {m.mine
+                    ? m.confirmed
+                      ? `You planned this. ${partnerName} said sounds good.`
+                      : `You planned this. Waiting for ${partnerName}.`
+                    : m.confirmed
+                      ? `${partnerName} suggested this day. You said sounds good.`
+                      : `${partnerName} suggested this day.`}
+                </Text>
+                {!!m.note && <Text style={styles.planNote}>{`\u201C${m.note}\u201D`}</Text>}
+              </View>
             </View>
           ))}
 
@@ -295,28 +309,44 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
         )}
 
         {dayActs.length === 0 && planOpen && plans.length === 0 && !tooFar && (
-          <Pressable
-            style={styles.btnDark}
-            disabled={moments?.busy}
-            onPress={async () => {
-              await moments?.plan(key);
-            }}
-          >
-            <Text style={styles.btnDarkText}>Plan this day</Text>
-          </Pressable>
+          <>
+            <TextInput
+              style={styles.noteInput}
+              value={planNote}
+              onChangeText={setPlanNote}
+              placeholder="Add a note (optional), e.g. Maybe some toys?"
+              placeholderTextColor={colors.mutedForeground}
+              maxLength={NOTE_MAX}
+              multiline
+              accessibilityLabel="Note for this plan"
+            />
+            <Pressable
+              style={styles.btnDark}
+              disabled={moments?.busy}
+              onPress={async () => {
+                const note = planNote;
+                await moments?.plan(key, note);
+                setPlanNote("");
+              }}
+            >
+              <Text style={styles.btnDarkText}>Plan this day</Text>
+            </Pressable>
+          </>
         )}
 
         {dayActs.length === 0 && tooFar && <Text style={styles.hint}>Too far ahead to plan yet.</Text>}
 
-        {isTodayKey && !!moments?.enabled && (
+        {canLogDay && (
           <Pressable
             style={styles.btnGhost}
             onPress={() => {
+              const day = selectedDay;
               setSelectedDay(null);
-              setTimeout(() => onLogToday(), 400);
+              // iOS drops a modal that opens while another is still closing, so wait for the panel.
+              setTimeout(() => onLogDay(day), 400);
             }}
           >
-            <Text style={styles.btnGhostText}>Log</Text>
+            <Text style={styles.btnGhostText}>{isTodayKey ? "Log" : "Log this day"}</Text>
           </Pressable>
         )}
 
@@ -419,13 +449,14 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
               const dayPlans = plansFor(day);
               const planEmoji = !hasActivities && dayPlans.length > 0 ? (dayPlans.some((m) => m.confirmed) ? "❗" : "❓") : null;
               const canPlanDay = !!moments?.enabled && dayKey(day) >= todayKey;
+              const canLogDay = dayKey(day) <= todayKey;
               const isSelected = !!selectedDay && dayKey(selectedDay) === dayKey(day);
 
               return (
                 <Pressable
                   key={index}
                   onPress={() => handleDayPress(day)}
-                  disabled={!isCurrentMonth || !(isClickable || canPlanDay)}
+                  disabled={!isCurrentMonth || !(isClickable || canPlanDay || canLogDay)}
                   style={[
                     styles.dayCell,
                     !isCurrentMonth && styles.dayCellFaded,
@@ -469,13 +500,13 @@ export default function CalendarView({ activities, currentUserId, onDelete, onEd
 
       {/* Day panel */}
       <Modal visible={selectedDay !== null} transparent animationType="slide" onRequestClose={() => setSelectedDay(null)}>
-        <View style={styles.panelRoot}>
+        <KeyboardAvoidingView style={styles.panelRoot} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <Pressable style={styles.panelDim} onPress={() => setSelectedDay(null)} accessibilityLabel="Close" />
           <View style={styles.panel}>
             <View style={styles.grabber} />
             {renderPanel()}
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -644,6 +675,20 @@ const styles = StyleSheet.create({
   btnGhostDestructiveText: { color: "#B0443A", fontSize: 15, fontWeight: "600" },
   planBox: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md },
   planEmoji: { fontSize: 28 },
-  planText: { flex: 1, fontSize: 14, color: colors.foreground },
+  planBody: { flex: 1, gap: 4 },
+  planText: { fontSize: 14, color: colors.foreground },
+  planNote: { fontSize: 15, fontWeight: "600", color: colors.foreground },
+  noteInput: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: colors.foreground,
+    minHeight: 48,
+    maxHeight: 96,
+  },
   hint: { fontSize: 13, color: colors.mutedForeground, textAlign: "center" },
 });

@@ -483,7 +483,7 @@ export type Database = {
       question_state: { Args: Record<PropertyKey, never>; Returns: Json }
       submit_answers: { Args: { p_round_id: string; p_answers: Json }; Returns: Json }
       moments_state: { Args: Record<PropertyKey, never>; Returns: Json }
-      plan_moment: { Args: { p_date: string }; Returns: Json }
+      plan_moment: { Args: { p_date: string; p_note?: string | null }; Returns: Json }
       move_moment: { Args: { p_id: string; p_date: string }; Returns: Json }
       remove_moment: { Args: { p_id: string }; Returns: Json }
       confirm_moment: { Args: { p_id: string }; Returns: Json }

@@ -461,6 +461,16 @@ export default function HomeScreen() {
     setSheet({ mode: "log", editId: null, initial: { date: new Date(), emoji: "", notes: "", location: null } });
   };
 
+  // Logs a moment on a given day from the calendar: today (now) or an earlier day (that day at 12:00,
+  // the date and time can be changed in the sheet).
+  const openLogSheetForDay = (day: Date) => {
+    const now = new Date();
+    const sameDay =
+      day.getFullYear() === now.getFullYear() && day.getMonth() === now.getMonth() && day.getDate() === now.getDate();
+    const date = sameDay ? now : new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12, 0, 0);
+    setSheet({ mode: "log", editId: null, initial: { date, emoji: "", notes: "", location: null } });
+  };
+
   const openEditSheet = (a: CalendarActivity) => {
     setSheet({
       mode: "edit",
@@ -717,7 +727,7 @@ export default function HomeScreen() {
                   currentUserId={userId ?? undefined}
                   onDelete={handleDeleteActivity}
                   onEdit={openEditSheet}
-                  onLogToday={openLogSheet}
+                  onLogDay={openLogSheetForDay}
                   moments={plannedMomentsEnabled ? moments : undefined}
                 />
               </>
